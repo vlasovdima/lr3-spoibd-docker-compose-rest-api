@@ -1,0 +1,30 @@
+# Python & Virtual Environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+ENV/
+
+# Databases & local files
+*.sqlite3
+*.db
+.env
+
+# IDE & OS
+.idea/
+.vscode/
+*.swp
+*.swo
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Static build & logs
+staticfiles/
+*.log
+screenshots/_chrome_profile/
+
+# Приватные материалы для подготовки к защите (НЕ загружать на GitHub!)
+defense_prep/
