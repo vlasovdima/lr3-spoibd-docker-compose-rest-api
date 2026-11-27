@@ -1,0 +1,49 @@
+[01] docker compose config: OK (конфигурация валидна)
+[02] docker compose ps: OK (все три сервиса запущены)
+[03] GET /healthz и /api/status: OK (HTTP 200: {'status': 'ok', 'gateway': 'ok', 'catalog': 'ok'})
+[04] GET /api/items (чистая БД): OK (HTTP 200: [])
+[05] POST /api/items: OK (HTTP 201: {'id': 1, 'name': 'Проектор', 'quantity': 3})
+[06] POST с отрицательным количеством: OK (HTTP 422, в БД по-прежнему 2 записи)
+[07] PATCH существующего объекта: OK (HTTP 200: {'id': 1, 'name': 'Проектор', 'quantity': 8})
+[08] PATCH неизвестного id: OK (HTTP 404: {'detail': 'Позиция оборудования не найдена'})
+[09] GET /api/items?min_quantity=9: OK (HTTP 200: [{'id': 2, 'name': 'Осциллограф', 'quantity': 10}], -1 -> HTTP 422)
+[10] Остановка catalog -> gateway 503: OK (HTTP 503: {'detail': 'Сервис каталога временно недоступен'})
+[11] Повторный запуск catalog: OK (доступ к данным восстановлен, HTTP 200)
+[12] down / up без -v (сохранность в томе pgdata): OK ([{'id': 1, 'name': 'Проектор', 'quantity': 8}, {'id': 2, 'name': 'Осциллограф', 'quantity': 10}])
+
+=== docker compose ps ===
+NAME            IMAGE         COMMAND                  SERVICE   CREATED          STATUS                    PORTS
+src-catalog-1   src-catalog   "uvicorn main:app --…"   catalog   15 seconds ago   Up 9 seconds (healthy)    8000/tcp
+src-db-1        postgres:17   "docker-entrypoint.s…"   db        15 seconds ago   Up 14 seconds (healthy)   5432/tcp
+src-gateway-1   src-gateway   "uvicorn main:app --…"   gateway   15 seconds ago   Up 3 seconds              127.0.0.1:8000->8000/tcp
+
+=== gateway logs (during 503) ===
+gateway-1  | INFO:     172.18.0.1:33442 - "POST /api/items HTTP/1.1" 422 Unprocessable Entity
+gateway-1  | 2026-11-27 14:01:34,460 [INFO] httpx: HTTP Request: GET http://catalog:8000/items "HTTP/1.1 200 OK"
+gateway-1  | INFO:     172.18.0.1:33450 - "GET /api/items HTTP/1.1" 200 OK
+gateway-1  | 2026-11-27 14:01:35,067 [INFO] httpx: HTTP Request: PATCH http://catalog:8000/items/1 "HTTP/1.1 200 OK"
+gateway-1  | INFO:     172.18.0.1:33462 - "PATCH /api/items/1 HTTP/1.1" 200 OK
+gateway-1  | 2026-11-27 14:01:35,804 [INFO] httpx: HTTP Request: PATCH http://catalog:8000/items/9999 "HTTP/1.1 404 Not Found"
+gateway-1  | INFO:     172.18.0.1:33464 - "PATCH /api/items/9999 HTTP/1.1" 404 Not Found
+gateway-1  | INFO:     172.18.0.1:33480 - "PATCH /api/items/1 HTTP/1.1" 422 Unprocessable Entity
+gateway-1  | 2026-11-27 14:01:37,063 [INFO] httpx: HTTP Request: GET http://catalog:8000/items?min_quantity=9 "HTTP/1.1 200 OK"
+gateway-1  | INFO:     172.18.0.1:60892 - "GET /api/items?min_quantity=9 HTTP/1.1" 200 OK
+gateway-1  | INFO:     172.18.0.1:60896 - "GET /api/items?min_quantity=-1 HTTP/1.1" 422 Unprocessable Entity
+gateway-1  | 2026-11-27 14:01:41,742 [ERROR] gateway: Тайм-аут подключения к каталогу (GET /items): ConnectTimeout
+gateway-1  | INFO:     172.18.0.1:60906 - "GET /api/items HTTP/1.1" 503 Service Unavailable
+gateway-1  | 2026-11-27 14:01:44,303 [WARNING] gateway: Проверка /api/status: тайм-аут при опросе каталога
+gateway-1  | INFO:     172.18.0.1:60918 - "GET /api/status HTTP/1.1" 503 Service Unavailable
+
+=== final items JSON ===
+[
+  {
+    "id": 1,
+    "name": "Проектор",
+    "quantity": 8
+  },
+  {
+    "id": 2,
+    "name": "Осциллограф",
+    "quantity": 10
+  }
+]
